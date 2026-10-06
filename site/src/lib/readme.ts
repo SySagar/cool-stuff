@@ -42,12 +42,11 @@ async function readRemote(url: string): Promise<string | null> {
 }
 
 /**
- * Resolve a project's README content at build time:
+ * Resolve a project's README content at build time.
  *
- *  1. read it from the local filesystem (sibling folder in the monorepo)
- *  2. fall back to the same path on GitHub (`raw.githubusercontent.com`)
- *  3. fall back to the project's own remote README (e.g. submodule repos)
- *  4. last resort: local design docs (DESIGN.md) or `null`
+ * We deliberately do not use fallback docs. A project only resolves from a
+ * real README source: local filesystem, GitHub raw copy, or the project's
+ * own remote README URL.
  */
 export async function getReadme(project: Project): Promise<ReadmeResult | null> {
   // 1. local filesystem
@@ -68,12 +67,6 @@ export async function getReadme(project: Project): Promise<ReadmeResult | null> 
     if (content) {
       return { content, source: "remote", path: project.readmeRemoteUrl };
     }
-  }
-
-  // 4. local design docs as a last resort
-  for (const rel of project.readmeLocalFallbacks ?? []) {
-    const content = readLocal(rel);
-    if (content) return { content, source: "local", path: rel };
   }
 
   return null;

@@ -40,8 +40,8 @@ export type Project = {
   readmeLocalPaths: string[];
   /** Direct remote README URL (used when the project lives in its own repo). */
   readmeRemoteUrl?: string;
-  /** Local paths tried only when every other source fails (e.g. DESIGN.md). */
-  readmeLocalFallbacks?: string[];
+  /** Reserved for future use; intentionally empty to avoid fallback reads. */
+  readmeLocalFallbacks?: [];
 };
 
 const repoRoot = path.resolve(process.cwd(), "..");
@@ -77,7 +77,7 @@ const projectOverrides: Partial<Record<string, Partial<Project>>> = {
     githubUrl: "https://github.com/SySagar/Postgres-Concurrent-Index-Simulation",
     readmeRemoteUrl:
       "https://raw.githubusercontent.com/SySagar/Postgres-Concurrent-Index-Simulation/master/README.md",
-    readmeLocalFallbacks: ["postgres-concurrent-indexing/DESIGN.md"],
+    readmeLocalFallbacks: [],
   },
   "pwa-caching": {
     name: "pwa-caching",
@@ -171,17 +171,11 @@ function discoverReadmeCandidates(folder: string): string[] {
   return Array.from(candidates);
 }
 
-function discoverSpecialFallbacks(folder: string): string[] | undefined {
-  const designPath = `${folder}/DESIGN.md`;
-  return existsSync(path.resolve(repoRoot, designPath)) ? [designPath] : undefined;
-}
-
 function buildProject(folder: string): Project {
   const override = projectOverrides[folder] ?? {};
   const fallbackName = humanizeFolderName(folder) || folder;
   const readmeLocalPaths = override.readmeLocalPaths ?? discoverReadmeCandidates(folder);
-  const readmeLocalFallbacks =
-    override.readmeLocalFallbacks ?? discoverSpecialFallbacks(folder);
+  const readmeLocalFallbacks = override.readmeLocalFallbacks ?? [];
 
   return {
     slug: folder,
