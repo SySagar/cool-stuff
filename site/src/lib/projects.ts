@@ -1,5 +1,6 @@
 import "server-only";
 
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -42,6 +43,8 @@ export type Project = {
   readmeRemoteUrl?: string;
   /** Reserved for future use; intentionally empty to avoid fallback reads. */
   readmeLocalFallbacks?: [];
+  /** Unix timestamp (seconds) of the folder's most recent commit, used for ordering. */
+  lastUpdated: number;
 };
 
 const repoRoot = path.resolve(process.cwd(), "..");
@@ -171,6 +174,25 @@ function discoverReadmeCandidates(folder: string): string[] {
   return Array.from(candidates);
 }
 
+function lastCommitTimestamp(folder: string): number {
+  try {
+    const output = execFileSync(
+      "git",
+      ["log", "-1", "--format=%ct", "--", "."],
+      {
+        cwd: path.resolve(repoRoot, folder),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).trim();
+
+    const timestamp = Number.parseInt(output, 10);
+    return Number.isFinite(timestamp) ? timestamp : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function buildProject(folder: string): Project {
   const override = projectOverrides[folder] ?? {};
   const fallbackName = humanizeFolderName(folder) || folder;
@@ -179,6 +201,7 @@ function buildProject(folder: string): Project {
 
   return {
     slug: folder,
+    lastUpdated: lastCommitTimestamp(folder),
     name: override.name ?? fallbackName,
     tagline:
       override.tagline ??
@@ -191,7 +214,12 @@ function buildProject(folder: string): Project {
   };
 }
 
-export const projects: Project[] = discoverProjectFolders().map(buildProject);
+export const projects: Project[] = discoverProjectFolders()
+  .map(buildProject)
+  // Newest project (most recent commit) first; name breaks ties.
+  .sort(
+    (a, b) => b.lastUpdated - a.lastUpdated || a.name.localeCompare(b.name),
+  );
 
 export function getProject(slug: string): Project | undefined {
   return projects.find((p) => p.slug === slug);
